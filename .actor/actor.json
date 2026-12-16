@@ -1,0 +1,13 @@
+{
+  "actorSpecification": 1,
+  "name": "dataset-dedup-audit",
+  "title": "Dataset Deduplicator — Keep Rules & Duplicate Audit",
+  "description": "Group up to 5,000 business records by one to five typed fields. Keep the first or last row, trace removed indexes and audit conflicting fields.",
+  "version": "1.0",
+  "usesStandbyMode": false,
+  "readme": "./README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": { "dataset": "./dataset_schema.json" }
+}

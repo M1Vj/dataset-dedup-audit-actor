@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!src/
+!src/*.mjs
+!.actor/
+!.actor/*.json
+!.actor/README.md

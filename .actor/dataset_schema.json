@@ -1,0 +1,63 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "required": [
+      "groupId", "keptIndex", "keptRow", "duplicateIndexes", "duplicateCount",
+      "conflictingFields", "conflictSummary", "keepRule", "textMatch"
+    ],
+    "properties": {
+      "groupId": { "type": "string", "pattern": "^[0-9a-f]{24}$" },
+      "keptIndex": { "type": "integer", "minimum": 0 },
+      "keptRow": {
+        "type": "object",
+        "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+      },
+      "duplicateIndexes": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0 },
+        "uniqueItems": true
+      },
+      "duplicateCount": { "type": "integer", "minimum": 0 },
+      "conflictingFields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+      "conflictSummary": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["field", "disagreeingRows"],
+          "properties": {
+            "field": { "type": "string" },
+            "disagreeingRows": { "type": "integer", "minimum": 1 }
+          }
+        }
+      },
+      "keepRule": { "type": "string", "enum": ["first", "last"] },
+      "textMatch": { "type": "string", "enum": ["exact", "trim_ascii_lower"] }
+    }
+  },
+  "views": {
+    "audit": {
+      "title": "Retained rows and duplicate audit",
+      "transformation": {
+        "fields": [
+          "keptIndex", "keptRow", "duplicateCount", "duplicateIndexes", "conflictingFields",
+          "conflictSummary", "groupId", "keepRule", "textMatch"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "keptIndex": { "label": "Kept index", "format": "number" },
+          "keptRow": { "label": "Original row", "format": "object" },
+          "duplicateCount": { "label": "Removed", "format": "number" },
+          "duplicateIndexes": { "label": "Removed indexes", "format": "array" },
+          "conflictingFields": { "label": "Conflicting fields", "format": "array" },
+          "conflictSummary": { "label": "Disagreements by field", "format": "array" },
+          "groupId": { "label": "Group ID", "format": "text" },
+          "keepRule": { "label": "Keep rule", "format": "text" },
+          "textMatch": { "label": "Text matching", "format": "text" }
+        }
+      }
+    }
+  }
+}

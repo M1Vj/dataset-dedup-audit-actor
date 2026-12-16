@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Build and run the free demo without network access
+        run: |
+          docker build . -t dataset-dedup-audit:ci
+          docker run --rm --network none dataset-dedup-audit:ci
+      - name: Verify SDK surface and full sample storage in an isolated container
+        run: |
+          docker run --rm -i --network none dataset-dedup-audit:ci node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { Actor } from 'apify';
+          import { runBatch } from './src/billing.mjs';
+          await Actor.main(async () => {
+            const manager = Actor.getChargingManager();
+            assert.equal(typeof manager.getPricingInfo, 'function');
+            assert.equal(typeof manager.calculateMaxEventChargeCountWithinLimit, 'function');
+            assert.equal(typeof Actor.charge, 'function');
+            const result = await runBatch({ mode: 'synthetic_demo', previewOnly: false }, Actor);
+            assert.equal(result.status, 'ok');
+            assert.equal(result.retainedCount, 2);
+            assert.equal(result.billable, false);
+          });
+          JS

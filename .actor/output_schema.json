@@ -1,0 +1,22 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Deduplication results",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "title": "Summary or validation error",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"
+    },
+    "json": {
+      "type": "string",
+      "title": "Download retained rows and audit (JSON)",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?format=json&attachment=1"
+    },
+    "csv": {
+      "type": "string",
+      "title": "Download retained rows and audit (CSV)",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?format=csv&attachment=1"
+    }
+  }
+}

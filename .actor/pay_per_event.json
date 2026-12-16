@@ -1,0 +1,7 @@
+{
+  "dedup-batch-delivered": {
+    "eventTitle": "Deduplicated batch delivered",
+    "eventDescription": "One completed batch of your records with at least one duplicate removed and a verified audit. Demos and previews are free.",
+    "eventPriceUsd": 0.010
+  }
+}

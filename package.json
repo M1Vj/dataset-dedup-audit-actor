@@ -1,0 +1,14 @@
+{
+  "name": "dataset-dedup-audit-actor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deduplicate authorized business records with typed keys and an index audit.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.15.0" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test"
+  },
+  "dependencies": { "apify": "4.0.0" }
+}

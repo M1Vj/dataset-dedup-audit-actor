@@ -1,0 +1,68 @@
+{
+  "title": "Deduplicate a batch",
+  "description": "Start with a free catalog preview. Switch to your own records when you are ready.",
+  "schemaVersion": 1,
+  "type": "object",
+  "properties": {
+    "mode": {
+      "title": "Mode",
+      "type": "string",
+      "description": "Try the built-in SKU sample or process a batch you supply.",
+      "enum": ["synthetic_demo", "deduplicate"],
+      "enumTitles": ["Synthetic demo ($0)", "Deduplicate my records"],
+      "default": "synthetic_demo",
+      "prefill": "synthetic_demo"
+    },
+    "rightsConfirmed": {
+      "title": "I have permission to process these non-sensitive business records",
+      "description": "Required for your own rows, including previews. Exclude personal and sensitive data.",
+      "type": "boolean",
+      "default": false
+    },
+    "rows": {
+      "title": "Rows",
+      "description": "For your own batch, paste 2–5,000 flat JSON objects, up to 2 MiB of compact UTF-8 JSON. Cells may contain strings, numbers, booleans or null.",
+      "type": "array",
+      "editor": "json",
+      "minItems": 2,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+      }
+    },
+    "keyFields": {
+      "title": "Key fields in order",
+      "description": "Supply one to five distinct column names, such as [\"sku\", \"warehouse\"]. Each row must have a nonblank, non-null value for each key.",
+      "type": "array",
+      "editor": "json",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "\\S" }
+    },
+    "textMatch": {
+      "title": "Text matching",
+      "type": "string",
+      "description": "Compare strings exactly or trim outer whitespace and lowercase ASCII letters. Cell types and original values are preserved.",
+      "enum": ["exact", "trim_ascii_lower"],
+      "enumTitles": ["Exact", "Trim and lowercase A–Z"],
+      "default": "exact"
+    },
+    "keep": {
+      "title": "Keep which row?",
+      "type": "string",
+      "description": "Choose the first or last occurrence of each key in input order.",
+      "enum": ["first", "last"],
+      "enumTitles": ["First", "Last"],
+      "default": "first"
+    },
+    "previewOnly": {
+      "title": "Preview only ($0)",
+      "type": "boolean",
+      "description": "Show counts or a validation error in OUTPUT. Clear this box to deliver the retained rows and audit.",
+      "default": true,
+      "prefill": true
+    }
+  }
+}
