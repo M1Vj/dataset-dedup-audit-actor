@@ -5,7 +5,7 @@ import { errorReceipt } from './core.mjs';
 await Actor.main(async () => {
     let input;
     try {
-        input = await Actor.getInput();
+        input = await Actor.getValue(process.env.ACTOR_INPUT_KEY || 'INPUT');
     } catch {
         await Actor.setValue('OUTPUT', errorReceipt('INPUT_UNAVAILABLE')).catch(() => {});
         throw new Error('Unable to read Actor input.');
