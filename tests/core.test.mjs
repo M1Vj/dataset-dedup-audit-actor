@@ -17,6 +17,7 @@ function mockActor(options = {}) {
     const calls = [];
     const trace = [];
     let budgetChecks = 0;
+    let reads = 0;
     const pricing = options.pricing ?? { isPayPerEvent: true, perEventPrices: { [EVENT]: PRICE_USD } };
     const actor = {
         store, dataset, calls, trace,
@@ -51,6 +52,7 @@ function mockActor(options = {}) {
         openDataset: async () => ({
             getData: async ({ offset, limit }) => {
                 trace.push('read:' + offset);
+                if (++reads <= options.lag) return { total: 0, items: [] };
                 const items = options.fault === 'empty' ? [] : dataset.slice(offset, offset + Math.min(limit, 1));
                 return { total: dataset.length, items };
             },
@@ -264,7 +266,7 @@ test('preview reports row and key positions without field names or values', asyn
 for (const fault of ['read', 'writing', 'push', 'incomplete', 'duplicate', 'empty', 'index', 'cell', 'OUTPUT', 'receipt', 'pending']) {
     test('no charge on failed or corrupt delivery at ' + fault, async () => {
         const actor = mockActor({ fault });
-        const result = await runBatch(input, actor);
+        const result = await runBatch(input, actor, undefined, { verifyRetryDelayMs: 0 });
         assert.equal(result.status, 'error');
         assert.equal(result.billable, false);
         if (['push', 'incomplete', 'duplicate', 'empty', 'index', 'cell'].includes(fault)) {
@@ -279,8 +281,10 @@ for (const [name, options, cap] of [
     ['exhausted budget', { budget: [0] }], ['unknown budget', { budget: [] }],
     ['local runtime', { atHome: false }], ['invalid cap', {}, 'bogus'], ['small cap', {}, '0.009'],
     ['no PPE', { pricing: { isPayPerEvent: false } }],
-    ['different price', { pricing: { isPayPerEvent: true, perEventPrices: { [EVENT]: 0.02 } } }],
-    ['start price', { pricing: { isPayPerEvent: true, perEventPrices: { [EVENT]: 0.01, start: 1 } } }],
+    ['missing event', { pricing: { isPayPerEvent: true, perEventPrices: {} } }],
+    ['inherited event', { pricing: { isPayPerEvent: true, perEventPrices: Object.create({ [EVENT]: 0.01 }) } }],
+    ['automatic row fee', { pricing: { isPayPerEvent: true,
+        perEventPrices: { [EVENT]: 0.01, 'apify-default-dataset-item': 0.0005 } } }],
 ]) {
     test(name + ' fails before dataset writes or charges', async () => {
         const actor = mockActor(options);
@@ -290,6 +294,36 @@ for (const [name, options, cap] of [
         assert.equal(result.outputSha256, null);
         assert.equal(actor.dataset.length, 0);
         assert.equal(actor.calls.length, 0);
+    });
+}
+
+for (const [label, perEventPrices, cap] of [
+    ['default start fee', { [EVENT]: 0.01, 'apify-actor-start': 0.00005 }, '0.02'],
+    ['tiered event', { [EVENT]: 0 }, '0.009'],
+]) {
+    test(label + ' permits one verified batch charge within the SDK budget', async () => {
+        const actor = mockActor({ pricing: { isPayPerEvent: true, perEventPrices } });
+        assert.equal((await runBatch(input, actor, cap)).status, 'ok');
+        assert.deepEqual(actor.calls.map(c => [c.eventName, c.count]), [[EVENT, 1]]);
+    });
+}
+
+test('an automatic row fee also blocks free dataset exports', async () => {
+    for (const data of [{ mode: 'synthetic_demo', previewOnly: false }, { ...input, rows: input.rows.slice(0, 2) }]) {
+        const actor = mockActor({ pricing: { isPayPerEvent: true, perEventPrices: { 'apify-default-dataset-item': 0.0005 } } });
+        assert.equal((await runBatch(data, actor)).error.code, 'BUDGET_OR_PRICING');
+        assert.equal(actor.dataset.length + actor.calls.length, 0);
+    }
+});
+
+for (const lag of [1, 3]) {
+    test('dataset lag for ' + lag + ' reads retries only verification, at most three times', async () => {
+        const actor = mockActor({ lag });
+        const result = await runBatch(input, actor, undefined, { verifyRetryDelayMs: 0 });
+        assert.equal(result.status, lag === 1 ? 'ok' : 'error');
+        assert.equal(actor.trace.filter(s => s === 'read:0').length, lag === 1 ? 2 : 3);
+        assert.equal(actor.trace.filter(s => s === 'push').length, 1);
+        assert.equal(actor.calls.length, lag === 1 ? 1 : 0);
     });
 }
 
@@ -369,6 +403,7 @@ test('Store README has no forbidden terms and both JSON examples agree with exec
 test('Actor references, defaults, dataset fields, export links and single PPE event match the engine', () => {
     const actor = JSON.parse(read('actor.json'));
     assert.equal(actor.usesStandbyMode, false);
+    assert.deepEqual(actor.defaultRunOptions, { timeoutSecs: 300, memoryMbytes: 1024 });
     assert.ok(read(actor.dockerfile).includes('node:22'));
     assert.ok(read(actor.readme).includes(actor.title));
     const schema = JSON.parse(read(actor.input));
@@ -389,4 +424,5 @@ test('Actor references, defaults, dataset fields, export links and single PPE ev
     assert.deepEqual(Object.keys(events), [EVENT]);
     assert.equal(events[EVENT].eventPriceUsd, 0.010);
     assert.equal(PRICE_USD, 0.010);
+    assert.ok(read(actor.readme).includes('$' + PRICE_USD.toFixed(3) + '/batch'));
 });

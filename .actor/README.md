@@ -59,7 +59,7 @@ Download **JSON** to preserve types and nested audit details, or **CSV** for a s
 | Completed batch of your records with at least one duplicate removed | $0.010/batch |
 | Demo, preview or batch with no duplicates | $0 |
 
-There is no start, per-row or conflict fee. Invalid input, insufficient budget, incomplete delivery and failed verification trigger no event. If a charge acknowledgement is uncertain, resuming that run sends no second charge. These prices cover Actor events.
+The Actor requests one batch event, with no extra events for rows or conflicts. Invalid input, insufficient budget, incomplete delivery and failed verification trigger no batch event. If a charge acknowledgement is uncertain, resuming that run sends no second charge. Check the run price in Apify for any platform start fee or plan discount.
 
 ## FAQ
 

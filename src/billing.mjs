@@ -1,26 +1,38 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { assertConservation, errorReceipt, prepareBatch, sha256 } from './core.mjs';
 
 export const EVENT = 'dedup-batch-delivered';
 export const PRICE_USD = 0.010;
 
+const hasRowFee = prices => Number(prices?.['apify-default-dataset-item']) > 0;
+
 // The SDK accounts for prior spend. An explicit run cap can only narrow that allowance.
 export function canCharge(actor, maxTotalChargeUsd) {
     if (!actor.isAtHome()) return false;
-    if (maxTotalChargeUsd !== undefined) {
-        const cap = Number(maxTotalChargeUsd);
-        if (!Number.isFinite(cap) || cap < PRICE_USD) return false;
-    }
     const manager = actor.getChargingManager();
     const { isPayPerEvent, perEventPrices } = manager.getPricingInfo();
-    if (isPayPerEvent !== true || perEventPrices?.[EVENT] !== PRICE_USD
-        || Object.entries(perEventPrices).some(([name, price]) => name !== EVENT && price !== 0)) {
-        return false;
+    if (isPayPerEvent !== true || !Object.hasOwn(perEventPrices ?? {}, EVENT) || hasRowFee(perEventPrices)) return false;
+    if (maxTotalChargeUsd !== undefined) {
+        const cap = Number(maxTotalChargeUsd);
+        // Tiered events can report zero here. The SDK resolves the remaining count.
+        if (!Number.isFinite(cap) || cap <= 0 || cap < perEventPrices[EVENT]) return false;
     }
     const remaining = manager.calculateMaxEventChargeCountWithinLimit(EVENT);
     return remaining === Infinity || (Number.isSafeInteger(remaining) && remaining >= 1);
 }
 
-async function verifyDataset(actor, summary) {
+async function verifyDataset(actor, summary, verifyRetryDelayMs) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await readAndVerify(actor, summary);
+        } catch (error) {
+            if (attempt === 3) throw error;
+            await delay(verifyRetryDelayMs);
+        }
+    }
+}
+
+async function readAndVerify(actor, summary) {
     const dataset = await actor.openDataset();
     const delivered = [];
     while (delivered.length < summary.retainedCount) {
@@ -54,7 +66,7 @@ async function fail(actor, summary, code) {
 // repeat an uncertain charge. A new, separately requested run has its own store.
 const active = new WeakSet();
 
-export async function runBatch(input, actor, maxTotalChargeUsd) {
+export async function runBatch(input, actor, maxTotalChargeUsd, { verifyRetryDelayMs = 150 } = {}) {
     if (active.has(actor)) return errorReceipt('IN_PROGRESS');
     active.add(actor);
     let summary = errorReceipt('INVALID_INPUT');
@@ -85,14 +97,16 @@ export async function runBatch(input, actor, maxTotalChargeUsd) {
         }
 
         if (batch.rows.length === 0) return await saveReceipt(actor, summary);
-        if (billable && !canCharge(actor, maxTotalChargeUsd)) {
+        const blocked = billable ? !canCharge(actor, maxTotalChargeUsd)
+            : actor.isAtHome() && hasRowFee(actor.getChargingManager().getPricingInfo().perEventPrices);
+        if (blocked) {
             return await fail(actor, { ...summary, outputSha256: null }, 'BUDGET_OR_PRICING');
         }
 
         const mark = state => actor.setValue('DELIVERY', { deliveryKey, outputSha256, state });
         await mark('writing');
         await actor.pushData(batch.rows);
-        await verifyDataset(actor, summary);
+        await verifyDataset(actor, summary, verifyRetryDelayMs);
         verified = true;
         await saveReceipt(actor, summary);
         if (!billable) {

@@ -5,6 +5,7 @@
   "description": "Group up to 5,000 business records by one to five typed fields. Keep the first or last row, trace removed indexes and audit conflicting fields.",
   "version": "1.0",
   "usesStandbyMode": false,
+  "defaultRunOptions": { "timeoutSecs": 300, "memoryMbytes": 1024 },
   "readme": "./README.md",
   "input": "./input_schema.json",
   "output": "./output_schema.json",
